@@ -1,18 +1,100 @@
-/**
- * Welcome to Cloudflare Workers! This is your first worker.
- *
- * - Run `npm run dev` in your terminal to start a development server
- * - Open a browser tab at http://localhost:8787/ to see your worker in action
- * - Run `npm run deploy` to publish your worker
- *
- * Bind resources to your worker in `wrangler.jsonc`. After adding bindings, a type definition for the
- * `Env` object can be regenerated with `npm run cf-typegen`.
- *
- * Learn more at https://developers.cloudflare.com/workers/
- */
+function setProxiedRequestHeaders(proxiedRequest: Request, requestUrl: URL): void {
+    if (proxiedRequest.headers.has('Origin')) {
+        proxiedRequest.headers.set('Origin', requestUrl.origin);
+    }
+    if (proxiedRequest.headers.has('Referer')) {
+        proxiedRequest.headers.set('Referer', requestUrl.origin + '/');
+    }
+    if (proxiedRequest.headers.has('Host')) {
+        proxiedRequest.headers.set('Host', requestUrl.host);
+    }
+}
+
+function setCorsHeaders(request: Request, response: Response): void {
+    response.headers.set('Access-Control-Allow-Origin', request.headers.get('Origin') ?? '*');
+    response.headers.set('Access-Control-Allow-Methods', 'GET,HEAD,POST,OPTIONS');
+    response.headers.set('Access-Control-Allow-Credentials', 'true');
+    response.headers.set('Access-Control-Max-Age', '86400');
+}
+
+async function doGenericCorsRequest(request: Request, originalRequest: Request): Promise<Response> {
+    if (request.method === 'OPTIONS') {
+        const response = new Response(null, { status: 204 });
+        setCorsHeaders(originalRequest, response);
+        response.headers.set(
+            'Access-Control-Allow-Headers',
+            request.headers.get('Access-Control-Request-Headers') ?? '',
+        );
+        response.headers.append('Vary', 'Origin, Access-Control-Request-Headers');
+        return response;
+    } else {
+        const proxiedRequest = new Request(request);
+        const requestUrl = new URL(request.url);
+        setProxiedRequestHeaders(proxiedRequest, requestUrl);
+        const originalResponse = await fetch(proxiedRequest);
+        const response = new Response(originalResponse.body, originalResponse);
+        setCorsHeaders(originalRequest, response);
+        response.headers.append('Vary', 'Origin');
+        return response;
+    }
+}
+
+async function doSimpleProxiedRequest(request: Request): Promise<Response> {
+    const proxiedRequest = new Request(request);
+    const requestUrl = new URL(request.url);
+    setProxiedRequestHeaders(proxiedRequest, requestUrl);
+    return fetch(proxiedRequest);
+}
 
 export default {
-	async fetch(request, env, ctx): Promise<Response> {
-		return new Response('Hello World!');
-	},
+    async fetch(request): Promise<Response> {
+        const url = new URL(request.url);
+        if (url.pathname === '/') {
+            return new Response('healthy', { status: 200 });
+        } else if (url.pathname.startsWith('/pxls/')) {
+            const requestPath = url.pathname.replace('/pxls', '');
+            if (requestPath === '/') {
+                return new Response(null, { status: 400 });
+            }
+
+            const newUrl = new URL(requestPath, url.protocol + '//pxls.space');
+            newUrl.search = url.search;
+
+            const proxiedRequest = new Request(newUrl, request);
+
+            if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
+                return doSimpleProxiedRequest(proxiedRequest);
+            } else {
+                const response = await doGenericCorsRequest(proxiedRequest, request);
+                if (!response.headers.has('Set-Cookie')) {
+                    return response;
+                }
+
+                const setCookieHeaders = response.headers.getSetCookie();
+                response.headers.delete('Set-Cookie');
+                for (const setCookieHeader of setCookieHeaders) {
+                    if (setCookieHeader.startsWith('pxls-token=')) {
+                        const newValue = setCookieHeader.replace(
+                            'Domain=.pxls.space;',
+                            'Domain=.proxy.pxls-client.daavko.moe;',
+                        );
+                        response.headers.append('Set-Cookie', newValue);
+                    } else {
+                        response.headers.append('Set-Cookie', setCookieHeader);
+                    }
+                }
+                return response;
+            }
+        } else if (
+            url.pathname.startsWith('/imageproxy/') &&
+            (request.method === 'GET' || request.method === 'OPTIONS')
+        ) {
+            const encodedUrl = url.pathname.replace('/imageproxy/', '');
+            const decodedUrl = decodeURIComponent(encodedUrl);
+
+            return doGenericCorsRequest(new Request(decodedUrl, request), request);
+        } else {
+            return new Response(null, { status: 404 });
+        }
+    },
 } satisfies ExportedHandler<Env>;
