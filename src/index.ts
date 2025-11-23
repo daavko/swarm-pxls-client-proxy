@@ -1,5 +1,5 @@
-function setProxiedRequestHeaders(proxiedRequest: Request, requestUrl: URL): void {
-    if (proxiedRequest.headers.has('Origin')) {
+function setProxiedRequestHeaders(proxiedRequest: Request, requestUrl: URL, useOriginHeader = true): void {
+    if (useOriginHeader && proxiedRequest.headers.has('Origin')) {
         proxiedRequest.headers.set('Origin', requestUrl.origin);
     }
     if (proxiedRequest.headers.has('Referer')) {
@@ -17,7 +17,11 @@ function setCorsHeaders(request: Request, response: Response): void {
     response.headers.set('Access-Control-Max-Age', '86400');
 }
 
-async function doGenericCorsRequest(request: Request, originalRequest: Request): Promise<Response> {
+async function doGenericCorsRequest(
+    request: Request,
+    originalRequest: Request,
+    useOriginHeader = true,
+): Promise<Response> {
     if (request.method === 'OPTIONS') {
         const response = new Response(null, { status: 204 });
         setCorsHeaders(originalRequest, response);
@@ -30,7 +34,7 @@ async function doGenericCorsRequest(request: Request, originalRequest: Request):
     } else {
         const proxiedRequest = new Request(request);
         const requestUrl = new URL(request.url);
-        setProxiedRequestHeaders(proxiedRequest, requestUrl);
+        setProxiedRequestHeaders(proxiedRequest, requestUrl, useOriginHeader);
         const originalResponse = await fetch(proxiedRequest);
         const response = new Response(originalResponse.body, originalResponse);
         setCorsHeaders(originalRequest, response);
@@ -65,7 +69,7 @@ export default {
             if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
                 return doSimpleProxiedRequest(proxiedRequest);
             } else {
-                const response = await doGenericCorsRequest(proxiedRequest, request);
+                const response = await doGenericCorsRequest(proxiedRequest, request, false);
                 if (!response.headers.has('Set-Cookie')) {
                     return response;
                 }
