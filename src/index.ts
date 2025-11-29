@@ -111,7 +111,7 @@ export default {
             newRequest.headers.set('X-Original-cf-connecting-ip', request.headers.get('cf-connecting-ip') ?? 'EMPTY');
             newRequest.headers.set('X-Original-X-Forwarded-For', request.headers.get('x-forwarded-for') ?? 'EMPTY');
 
-            return doGenericCorsRequest(new Request(decodedUrl, request), request);
+            return doGenericCorsRequest(newRequest, request);
         } else {
             return new Response(null, { status: 404 });
         }
