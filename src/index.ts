@@ -108,8 +108,12 @@ export default {
             const decodedUrl = decodeURIComponent(encodedUrl);
 
             const newRequest = new Request(decodedUrl, request);
-            newRequest.headers.set('X-Original-cf-connecting-ip', request.headers.get('cf-connecting-ip') ?? 'EMPTY');
+            const cfConnectingIp = request.headers.get('cf-connecting-ip');
+            newRequest.headers.set('X-Original-cf-connecting-ip', cfConnectingIp ?? 'EMPTY');
             newRequest.headers.set('X-Original-X-Forwarded-For', request.headers.get('x-forwarded-for') ?? 'EMPTY');
+            if (cfConnectingIp != null) {
+                newRequest.headers.set('X-Forwarded-For', cfConnectingIp);
+            }
 
             return doGenericCorsRequest(newRequest, request);
         } else {
