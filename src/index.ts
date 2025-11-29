@@ -107,6 +107,10 @@ export default {
             const encodedUrl = url.pathname.replace('/imageproxy/', '');
             const decodedUrl = decodeURIComponent(encodedUrl);
 
+            const newRequest = new Request(decodedUrl, request);
+            newRequest.headers.set('X-Original-cf-connecting-ip', request.headers.get('cf-connecting-ip') ?? 'EMPTY');
+            newRequest.headers.set('X-Original-X-Forwarded-For', request.headers.get('x-forwarded-for') ?? 'EMPTY');
+
             return doGenericCorsRequest(new Request(decodedUrl, request), request);
         } else {
             return new Response(null, { status: 404 });
