@@ -43,7 +43,7 @@ async function doGenericCorsRequest(
         const proxiedRequest = new Request(request);
         const requestUrl = new URL(request.url);
         setProxiedRequestHeaders(proxiedRequest, requestUrl, useOriginHeader);
-        setForwardHeaders(request, originalRequest);
+        setForwardHeaders(proxiedRequest, originalRequest);
         const originalResponse = await fetch(proxiedRequest);
         const response = new Response(originalResponse.body, originalResponse);
         setCorsHeaders(originalRequest, response);
