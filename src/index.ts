@@ -10,6 +10,14 @@ function setProxiedRequestHeaders(proxiedRequest: Request, requestUrl: URL, useO
     }
 }
 
+function setForwardHeaders(proxiedRequest: Request, originalRequest: Request): void {
+    const cfConnectingIp = originalRequest.headers.get('cf-connecting-ip');
+    if (cfConnectingIp != null) {
+        proxiedRequest.headers.set('X-Forwarded-For', cfConnectingIp);
+        proxiedRequest.headers.set('Forwarded', `for=${cfConnectingIp}`);
+    }
+}
+
 function setCorsHeaders(request: Request, response: Response): void {
     response.headers.set('Access-Control-Allow-Origin', request.headers.get('Origin') ?? '*');
     response.headers.set('Access-Control-Allow-Methods', 'GET,HEAD,POST,OPTIONS');
@@ -25,6 +33,7 @@ async function doGenericCorsRequest(
     if (request.method === 'OPTIONS') {
         const response = new Response(null, { status: 204 });
         setCorsHeaders(originalRequest, response);
+        setForwardHeaders(request, originalRequest);
         response.headers.set(
             'Access-Control-Allow-Headers',
             request.headers.get('Access-Control-Request-Headers') ?? '',
@@ -38,6 +47,7 @@ async function doGenericCorsRequest(
         const originalResponse = await fetch(proxiedRequest);
         const response = new Response(originalResponse.body, originalResponse);
         setCorsHeaders(originalRequest, response);
+        setForwardHeaders(request, originalRequest);
         response.headers.append('Vary', 'Origin');
         return response;
     }
@@ -47,6 +57,7 @@ async function doSimpleProxiedRequest(request: Request): Promise<Response> {
     const proxiedRequest = new Request(request);
     const requestUrl = new URL(request.url);
     setProxiedRequestHeaders(proxiedRequest, requestUrl);
+    setForwardHeaders(proxiedRequest, request);
     return fetch(proxiedRequest);
 }
 
@@ -107,15 +118,7 @@ export default {
             const encodedUrl = url.pathname.replace('/imageproxy/', '');
             const decodedUrl = decodeURIComponent(encodedUrl);
 
-            const newRequest = new Request(decodedUrl, request);
-            const cfConnectingIp = request.headers.get('cf-connecting-ip');
-            newRequest.headers.set('X-Original-cf-connecting-ip', cfConnectingIp ?? 'EMPTY');
-            newRequest.headers.set('X-Original-X-Forwarded-For', request.headers.get('x-forwarded-for') ?? 'EMPTY');
-            if (cfConnectingIp != null) {
-                newRequest.headers.set('X-Forwarded-For', cfConnectingIp);
-            }
-
-            return doGenericCorsRequest(newRequest, request);
+            return doGenericCorsRequest(new Request(decodedUrl, request), request);
         } else {
             return new Response(null, { status: 404 });
         }
