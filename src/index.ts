@@ -33,7 +33,6 @@ async function doGenericCorsRequest(
     if (request.method === 'OPTIONS') {
         const response = new Response(null, { status: 204 });
         setCorsHeaders(originalRequest, response);
-        setForwardHeaders(request, originalRequest);
         response.headers.set(
             'Access-Control-Allow-Headers',
             request.headers.get('Access-Control-Request-Headers') ?? '',
@@ -44,10 +43,10 @@ async function doGenericCorsRequest(
         const proxiedRequest = new Request(request);
         const requestUrl = new URL(request.url);
         setProxiedRequestHeaders(proxiedRequest, requestUrl, useOriginHeader);
+        setForwardHeaders(request, originalRequest);
         const originalResponse = await fetch(proxiedRequest);
         const response = new Response(originalResponse.body, originalResponse);
         setCorsHeaders(originalRequest, response);
-        setForwardHeaders(request, originalRequest);
         response.headers.append('Vary', 'Origin');
         return response;
     }
