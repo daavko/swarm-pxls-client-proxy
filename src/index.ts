@@ -78,12 +78,20 @@ export default {
                 response.headers.delete('Set-Cookie');
                 for (const setCookieHeader of setCookieHeaders) {
                     if (setCookieHeader.startsWith('pxls-token=')) {
-                        const parts = setCookieHeader.split(';').map((part) => part.trim());
+                        let parts = setCookieHeader.split(';').map((part) => part.trim());
                         for (let i = 0; i < parts.length; i++) {
                             const [key, value] = parts[i].split('=');
                             if (key.toLowerCase() === 'domain' && value.includes('pxls.space')) {
                                 parts[i] = 'Domain=proxy.pxls-client.daavko.moe';
                             }
+                        }
+                        // set SameSite=None for requests coming with Origin: localhost
+                        const origin = request.headers.get('Origin') ?? '';
+                        const originUrl = new URL(origin);
+                        if (originUrl.hostname === 'localhost' || originUrl.hostname === '127.0.0.1') {
+                            parts = parts.filter((part) => !part.toLowerCase().startsWith('samesite='));
+                            parts.push('SameSite=None');
+                            parts.push('Secure');
                         }
                         response.headers.append('Set-Cookie', parts.join('; '));
                     } else {
