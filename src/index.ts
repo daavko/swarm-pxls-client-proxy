@@ -78,11 +78,14 @@ export default {
                 response.headers.delete('Set-Cookie');
                 for (const setCookieHeader of setCookieHeaders) {
                     if (setCookieHeader.startsWith('pxls-token=')) {
-                        const newValue = setCookieHeader.replace(
-                            'Domain=.pxls.space;',
-                            'Domain=.proxy.pxls-client.daavko.moe;',
-                        );
-                        response.headers.append('Set-Cookie', newValue);
+                        const parts = setCookieHeader.split(';').map((part) => part.trim());
+                        for (let i = 0; i < parts.length; i++) {
+                            const [key, value] = parts[i].split('=');
+                            if (key.toLowerCase() === 'domain' && value.includes('pxls.space')) {
+                                parts[i] = 'Domain=proxy.pxls-client.daavko.moe';
+                            }
+                        }
+                        response.headers.append('Set-Cookie', parts.join('; '));
                     } else {
                         response.headers.append('Set-Cookie', setCookieHeader);
                     }
