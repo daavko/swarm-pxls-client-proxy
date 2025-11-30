@@ -11,11 +11,11 @@ function setProxiedRequestHeaders(proxiedRequest: Request, requestUrl: URL, useO
 }
 
 function setForwardHeaders(proxiedRequest: Request, originalRequest: Request): void {
-    const cfConnectingIp = originalRequest.headers.get('cf-connecting-ip');
-    if (cfConnectingIp != null) {
-        proxiedRequest.headers.set('X-Forwarded-For', cfConnectingIp);
-        proxiedRequest.headers.set('Forwarded', `for=${cfConnectingIp}`);
-    }
+    // const cfConnectingIp = originalRequest.headers.get('cf-connecting-ip');
+    // if (cfConnectingIp != null) {
+    //     proxiedRequest.headers.set('X-Forwarded-For', cfConnectingIp);
+    //     proxiedRequest.headers.set('Forwarded', `for=${cfConnectingIp}`);
+    // }
 }
 
 function setCorsHeaders(request: Request, response: Response): void {
@@ -63,6 +63,9 @@ async function doSimpleProxiedRequest(request: Request): Promise<Response> {
 export default {
     async fetch(request): Promise<Response> {
         const url = new URL(request.url);
+        if (url.protocol === 'http:') {
+            url.protocol = 'https:';
+        }
         if (url.pathname === '/') {
             return new Response('healthy', { status: 200 });
         } else if (url.pathname.startsWith('/pxls/')) {
@@ -92,7 +95,7 @@ export default {
                         for (let i = 0; i < parts.length; i++) {
                             const [key, value] = parts[i].split('=');
                             if (key.toLowerCase() === 'domain' && value.includes('pxls.space')) {
-                                parts[i] = 'Domain=proxy.pxls-client.daavko.moe';
+                                parts[i] = 'Domain=localhost';
                             }
                         }
                         // set SameSite=None for requests coming with Origin: localhost
