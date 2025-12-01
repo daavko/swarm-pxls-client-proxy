@@ -71,7 +71,7 @@ export default {
                 return new Response(null, { status: 400 });
             }
 
-            const newUrl = new URL(requestPath, url.protocol + '//pxls.space');
+            const newUrl = new URL(requestPath, url.protocol + '//pxls-proxy.shuni.moe');
             newUrl.search = url.search;
 
             const proxiedRequest = new Request(newUrl, request);
